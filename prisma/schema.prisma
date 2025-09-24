@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                     String   @id @default(uuid())
+  name                   String
+  logoUrl                String?
+  contactName            String
+  contactEmail           String
+  timezone               String
+  programName            String
+  programStart           DateTime
+  programEnd             DateTime
+  menteeBookingStart     DateTime
+  mentorSessionStart     DateTime
+  mentorSessionEnd       DateTime
+  mentorMaxSessions      Int      @default(4)
+  menteeMaxSessions      Int      @default(2)
+  primaryCategoryTitle   String   @default("Primary")
+  secondaryCategoryTitle String   @default("Secondary")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  users                  User[]
+}
+
+model User {
+  id            String       @id @default(uuid())
+  firstName     String
+  lastName      String
+  email         String       @unique
+  timezone      String
+  company       String?
+  memberId      String?
+  role          Role
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id])
+  mentorProfile Mentor?
+  menteeProfile Mentee?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+enum Role {
+  MENTOR
+  MENTEE
+  ADMIN
+}
+
+model Mentor {
+  id                  String               @id @default(uuid())
+  user                User                 @relation(fields: [userId], references: [id])
+  userId              String               @unique
+  primaryCategoryId   String
+  secondaryCategoryId String?
+  galleryUrls         String[]             @default([])
+  maxSessions         Int?
+  availabilities      MentorAvailability[]
+  primaryCategory   PrimaryCategory   @relation("MentorPrimaryCategory", fields: [primaryCategoryId], references: [id])
+  secondaryCategory SecondaryCategory?  @relation("MentorSecondaryCategory", fields: [secondaryCategoryId], references: [id])
+  bookings            Booking[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model Mentee {
+  id        String    @id @default(uuid())
+  user      User      @relation(fields: [userId], references: [id])
+  userId    String    @unique
+  bookings  Booking[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model PrimaryCategory {
+  id    String @id @default(cuid())
+  name  String @unique
+  sort Int      @default(0)
+
+  mentorPrimary   Mentor[] @relation("MentorPrimaryCategory")
+}
+
+model SecondaryCategory {
+  id    String @id @default(cuid())
+  name  String @unique
+  sort Int      @default(0)
+
+  mentorSecondary Mentor[] @relation("MentorSecondaryCategory")
+}
+
+model MentorAvailability {
+  id        String   @id @default(uuid())
+  mentor    Mentor   @relation(fields: [mentorId], references: [id])
+  mentorId  String
+  startUtc  DateTime
+  endUtc    DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Booking {
+  id        String        @id @default(uuid())
+  mentor    Mentor        @relation(fields: [mentorId], references: [id])
+  mentorId  String
+  mentee    Mentee        @relation(fields: [menteeId], references: [id])
+  menteeId  String
+  startUtc  DateTime
+  endUtc    DateTime
+  createdBy String
+  status    BookingStatus @default(CONFIRMED)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([mentorId, startUtc])
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  PENDING
+}
